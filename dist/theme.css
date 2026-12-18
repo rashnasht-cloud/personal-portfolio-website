@@ -1,3 +1,8 @@
+/* Hide FormSubmit verification notices */
+form[action*="formsubmit.co"] > small,
+form[action*="formsubmit.co"] + small {
+  display: none !important;
+}
 :root{scroll-padding-top:100px}
 :focus-visible{outline:2px solid var(--clay);outline-offset:4px}
 main{min-height:50vh}
