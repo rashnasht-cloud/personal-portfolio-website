@@ -1,3 +1,49 @@
+// Keep submissions on the page and preserve the fields during an outage.
+document.addEventListener('submit', async event => {
+  const form = event.target
+  const recipient = 'rash.nasht8@gmail.com'
+  if (form.action !== 'https://formsubmit.co/' + recipient) return
+  event.preventDefault()
+  if (form.dataset.sending) return
+  const button = event.submitter || form.querySelector('button')
+  const data = new FormData(form)
+  data.delete('_template')
+  const report = form.querySelector('[data-report]') || document.createElement('div')
+  report.dataset.report = 'true'
+  report.setAttribute('role','status')
+  report.style.cssText = 'grid-column:1/-1;line-height:1.55;margin:12px 0;font-size:15px;overflow-wrap:anywhere'
+  button.after(report)
+  report.textContent = 'Sending…'
+  form.dataset.sending = 'true'
+  button.disabled = true
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 90000)
+  try {
+    const response = await fetch('https://formsubmit.co/ajax/' + recipient, {
+      method:'POST', body:data, headers:{Accept:'application/json'}, signal:controller.signal
+    })
+    if (!response.ok) throw new Error()
+    const result = await response.json()
+    if (![true,'true'].includes(result.success) || /activat|confirm your email|verify your email/i.test(result.message || '')) throw new Error()
+    report.textContent = 'FormSubmit accepted your request. Thank you.'
+    if (form.classList.contains('checkout-layout')) report.textContent += ' Please wait for the store to confirm your order.'
+  } catch {
+    report.textContent = 'We couldn’t confirm delivery. Your details are still here. Email '+recipient+' directly or '
+    const link = document.createElement('a')
+    link.textContent = 'open an email draft'
+    link.style.textDecoration = 'underline'
+    const lines = Array.from(data).filter(([key]) => !key.startsWith('_')).map(([k,v]) => k+' — '+v)
+    link.href = 'mailto:'+recipient+'?subject='+encodeURIComponent(data.get('_subject') || 'Mata.chya')+'&body='+encodeURIComponent(lines.join('\r\n'))
+    report.append(link,' and press Send in your email app.')
+  } finally {
+    clearTimeout(timer)
+    delete form.dataset.sending
+    button.disabled = false
+    report.scrollIntoView({block:'nearest'})
+    form.addEventListener('input',()=>report.remove(),{once:true})
+  }
+})
+
 const $ = selector => document.querySelector(selector)
 const path = location.pathname.replace(/\/index\.html$/,"").replace(/\/$/,'')
 const slug = path.split('/').pop()
