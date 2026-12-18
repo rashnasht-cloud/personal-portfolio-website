@@ -4,8 +4,10 @@ document.addEventListener('submit', async event => {
   const recipient = 'rash.nasht8@gmail.com'
   if (form.action !== 'https://formsubmit.co/' + recipient) return
   event.preventDefault()
-  if (form.dataset.sending) return
+  if (form.dataset.sending || form.dataset.submitted) return
   const button = event.submitter || form.querySelector('button')
+  const note = form.querySelector('small:last-child')
+  if (note?.textContent.includes('FormSubmit')) note.hidden = true
   const data = new FormData(form)
   data.delete('_template')
   const report = form.querySelector('[data-report]') || document.createElement('div')
@@ -25,8 +27,16 @@ document.addEventListener('submit', async event => {
     if (!response.ok) throw new Error()
     const result = await response.json()
     if (![true,'true'].includes(result.success) || /activat|confirm your email|verify your email/i.test(result.message || '')) throw new Error()
-    report.textContent = 'FormSubmit accepted your request. Thank you.'
-    if (form.classList.contains('checkout-layout')) report.textContent += ' Please wait for the store to confirm your order.'
+    const checkout = form.classList.contains('checkout-layout')
+    const message = checkout ? 'Thank you for your order! We’ll contact you to confirm the details.'
+      : form.elements.namedItem('occasion') ? 'Thank you for your gift enquiry! We’ll be in touch soon.'
+      : form.elements.namedItem('message') ? 'Thank you for your message! We’ll be in touch soon.'
+      : 'Thank you for signing up!'
+    report.textContent = message
+    report.style.cssText += ';display:block;padding:18px 20px;background:#f9f3e9;color:#38251d;border-left:3px solid #aa5033;font-size:17px'
+    if (!checkout) form.reset()
+    else button.hidden = true
+    if (checkout) form.dataset.submitted = 'true'
   } catch {
     report.textContent = 'We couldn’t confirm delivery. Your details are still here. Email '+recipient+' directly or '
     const link = document.createElement('a')
@@ -38,9 +48,12 @@ document.addEventListener('submit', async event => {
   } finally {
     clearTimeout(timer)
     delete form.dataset.sending
-    button.disabled = false
+    button.disabled = !!form.dataset.submitted
     report.scrollIntoView({block:'nearest'})
-    form.addEventListener('input',()=>report.remove(),{once:true})
+    if (form.dataset.submitted) {
+      form.querySelectorAll('input,select,textarea').forEach(field=>field.disabled=true)
+      button.style.display='none'
+    } else form.addEventListener('input',()=>report.remove(),{once:true})
   }
 })
 
