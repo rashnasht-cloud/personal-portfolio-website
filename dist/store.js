@@ -1,3 +1,34 @@
+// Keep each form field limited to the kind of information it asks for.
+const fieldRules = {
+  name(field) {
+    const cleaned = field.value.replace(/[^\p{L}\p{M} .\-'’]/gu, '')
+    if (cleaned !== field.value) field.value = cleaned
+    const letterCount = (field.value.match(/\p{L}/gu) || []).length
+    field.setCustomValidity(field.value && letterCount < 2 ? 'Enter a name using at least two letters.' : '')
+  },
+  phone(field) {
+    const cleaned = field.value.replace(/[^0-9+() \-]/g, '')
+    if (cleaned !== field.value) field.value = cleaned
+    const digits = field.value.replace(/\D/g, '')
+    const plusIsValid = !field.value.includes('+') || field.value.trim().startsWith('+') && field.value.indexOf('+') === field.value.lastIndexOf('+')
+    field.setCustomValidity(field.value && (!plusIsValid || digits.length < 7 || digits.length > 15)
+      ? 'Enter a phone number with 7 to 15 digits. A + is allowed only at the beginning.' : '')
+  }
+}
+
+function validatePurpose(field) {
+  const rule = fieldRules[field.name]
+  if (rule) rule(field)
+}
+
+document.addEventListener('input', event => {
+  if (event.target.matches('input[name="name"], input[name="phone"]')) validatePurpose(event.target)
+})
+
+document.addEventListener('invalid', event => {
+  if (event.target.matches('input[name="name"], input[name="phone"]')) validatePurpose(event.target)
+}, true)
+
 // Keep submissions on the page and preserve the fields during an outage.
 document.addEventListener('submit', async event => {
   const form = event.target
@@ -210,14 +241,14 @@ function renderBag(){
     <input type="hidden" name="delivery" value="${money(shipping)}">
     <input type="hidden" name="grand_total" value="${money(subtotal+shipping)}">
     <div class="form-grid">
-     <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label>
-     <label>Mobile number<input type="tel" name="phone" autocomplete="tel" required maxlength="22"></label>
-     <label>Email <span>(optional)</span><input type="email" name="email" autocomplete="email"></label>
+     <label>Full name<input name="name" autocomplete="name" placeholder="Your full name" required minlength="2" maxlength="100" pattern="[^0-9]*" title="Use letters, spaces, apostrophes, periods, or hyphens only"></label>
+     <label>Mobile number<input type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="+977 98XXXXXXXX" required minlength="7" maxlength="22" title="Enter 7 to 15 digits; spaces, parentheses, hyphens, and an initial + are allowed"></label>
+     <label>Email <span>(optional)</span><input type="email" name="email" autocomplete="email" placeholder="you@example.com" maxlength="254"></label>
      <label>Province<select name="province" autocomplete="address-level1" required><option value="">Select province</option>${provinces.map(p=>'<option>'+p+'</option>').join('')}</select></label>
-     <label>City<input name="city" autocomplete="address-level2" required></label>
-     <label>Nearby landmark<input name="landmark" required></label>
-     <label class="full">Delivery address<textarea name="address" rows="3" autocomplete="street-address" required></textarea></label>
-     <label class="full">Order notes <span>(optional)</span><textarea name="notes" rows="3" placeholder="Gift note, delivery preference, or anything we should know"></textarea></label>
+     <label>City<input name="city" autocomplete="address-level2" placeholder="Your city" required minlength="2" maxlength="100"></label>
+     <label>Nearby landmark<input name="landmark" placeholder="A nearby landmark" required minlength="2" maxlength="150"></label>
+     <label class="full">Delivery address<textarea name="address" rows="3" autocomplete="street-address" placeholder="Street, area, ward, and house details" required minlength="5" maxlength="500"></textarea></label>
+     <label class="full">Order notes <span>(optional)</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Gift note, delivery preference, or anything we should know"></textarea></label>
     </div>
     <fieldset class="payment-field"><legend>Payment method</legend>
      <label><input type="radio" name="payment" value="Cash on Delivery" checked required><span><strong>Cash on Delivery</strong><small>Pay when your order arrives.</small></span></label>
@@ -235,8 +266,8 @@ function renderBag(){
     <small>FormSubmit sends your order details to Mata.chya for confirmation. Pay on delivery.</small>
    </aside></form>`
   $('[name=order]').value=items.map(([id,[name,price]])=>name+' × '+cart[id]+' — '+money(price*cart[id])).join('\n')
-  const phone=$('[name=phone]')
-  phone.oninput=()=>phone.setCustomValidity(/^\+?[0-9]{7,15}$/.test(phone.value.replace(/[ ()-]/g,''))?'':'Enter a mobile number with 7 to 15 digits.')
+  const name=$('[name=name]'),phone=$('[name=phone]')
+  ;[name,phone].forEach(validatePurpose)
   return
  }
  panel.innerHTML=`<div class="cart-layout"><div><p class="eyebrow">Your little box of warmth</p><h1>You're almost there.</h1><p>Review your favourites and complete your order when you're ready.</p>${items.map(([id,[name,price,type,image]])=>
